@@ -29,7 +29,7 @@ export default function Home({ allData }) {
         <title>{siteTitle}</title>
       </Head>
       <section className={`${utilStyles.headingMd} ${styles.intro}`}>
-        <p>[Hello, I'm Tad MacPherson, wishing I was in Maui right now!]</p>
+        <p>Hello, I'm Tad MacPherson, wishing I was in Maui right now!</p>
         <p>
           The artworks below are an "Artwork" custom post type with custom
           fields, delivered as JSON by a{' '}
