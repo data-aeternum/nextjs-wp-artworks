@@ -5,7 +5,7 @@ import utilStyles from '../styles/utils.module.css';
 import Link from 'next/link';
 
 const name = 'Tad MacPherson';
-export const siteTitle = 'Next.js + WordPress REST API';
+export const siteTitle = 'Artworks: Next.js + WordPress Custom SQL';
 
 export default function Layout({ children, home }) {
     return (

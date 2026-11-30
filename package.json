@@ -1,5 +1,5 @@
 {
-  "name": "nextjs-wp-rest",
+  "name": "nextjs-wp-artworks",
   "private": true,
   "scripts": {
     "build": "next build",

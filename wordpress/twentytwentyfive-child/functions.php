@@ -77,3 +77,102 @@ function get_latest_posts_by_category( $request ) {
 
 	return $response;
 }
+
+/* ==========================================================================
+ * Assignment 13: custom post type + custom SQL query + custom REST endpoint
+ * ========================================================================== */
+
+/**
+ * Step 4: register the "artwork" custom post type.
+ * Its custom fields (artist, year_created, medium, museum, description)
+ * are defined in a Secure Custom Fields (SCF) field group in the admin UI,
+ * and SCF stores each field value as a row in the wp_postmeta table.
+ */
+add_action( 'init', 'register_artwork_post_type' );
+function register_artwork_post_type() {
+	register_post_type( 'artwork', array(
+		'labels'       => array(
+			'name'          => 'Artworks',
+			'singular_name' => 'Artwork',
+			'add_new_item'  => 'Add New Artwork',
+			'edit_item'     => 'Edit Artwork',
+		),
+		'public'       => true,
+		'has_archive'  => true,
+		'show_in_rest' => true,
+		'menu_icon'    => 'dashicons-art',
+		'supports'     => array( 'title', 'editor', 'thumbnail', 'custom-fields' ),
+		'rewrite'      => array( 'slug' => 'artworks' ),
+	) );
+}
+
+/**
+ * Step 5: register the custom REST API routes for artworks.
+ *
+ *   /wp-json/twentytwentyfive-child/v1/artworks        -> all published artworks
+ *   /wp-json/twentytwentyfive-child/v1/artworks/<id>   -> one artwork
+ */
+add_action( 'rest_api_init', function () {
+	register_rest_route( 'twentytwentyfive-child/v1', 'artworks', array(
+		'methods'             => 'GET',
+		'callback'            => 'get_artworks_via_sql',
+		'permission_callback' => '__return_true',
+	) );
+
+	register_rest_route( 'twentytwentyfive-child/v1', 'artworks/(?P<id>\d+)', array(
+		'methods'             => 'GET',
+		'callback'            => 'get_artworks_via_sql',
+		'permission_callback' => '__return_true',
+		'args'                => array(
+			'id' => array( 'sanitize_callback' => 'absint' ),
+		),
+	) );
+} );
+
+/**
+ * Step 6: the callback, with a custom SQL query through the global $wpdb object.
+ *
+ * SCF keeps each custom field as its own row in wp_postmeta (post_id, meta_key,
+ * meta_value), so the query JOINs wp_posts to wp_postmeta on post ID, then uses
+ * GROUP BY + MAX(CASE ...) to turn those rows into one column per field, giving
+ * one row per artwork.
+ */
+function get_artworks_via_sql( $request ) {
+	global $wpdb;
+
+	$sql = "
+		SELECT
+			p.ID,
+			p.post_title,
+			p.post_name,
+			p.post_date,
+			MAX( CASE WHEN pm.meta_key = 'artist'       THEN pm.meta_value END ) AS artist,
+			MAX( CASE WHEN pm.meta_key = 'year_created' THEN pm.meta_value END ) AS year_created,
+			MAX( CASE WHEN pm.meta_key = 'medium'       THEN pm.meta_value END ) AS medium,
+			MAX( CASE WHEN pm.meta_key = 'museum'       THEN pm.meta_value END ) AS museum,
+			MAX( CASE WHEN pm.meta_key = 'description'  THEN pm.meta_value END ) AS description
+		FROM {$wpdb->posts} AS p
+		INNER JOIN {$wpdb->postmeta} AS pm
+			ON p.ID = pm.post_id
+		WHERE p.post_type = %s
+			AND p.post_status = 'publish'
+	";
+	$params = array( 'artwork' );
+
+	// Optional: narrow to a single artwork when an ID is in the URL.
+	if ( ! empty( $request['id'] ) ) {
+		$sql     .= ' AND p.ID = %d';
+		$params[] = $request['id'];
+	}
+
+	$sql .= ' GROUP BY p.ID, p.post_title, p.post_name, p.post_date ORDER BY p.post_title ASC';
+
+	// $wpdb->prepare() escapes the values to protect against SQL injection.
+	$results = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
+
+	if ( empty( $results ) ) {
+		return new WP_Error( 'no_artworks', 'There are no artworks to display', array( 'status' => 404 ) );
+	}
+
+	return new WP_REST_Response( $results, 200 );
+}

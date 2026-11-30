@@ -11,7 +11,7 @@ import utilStyles from '../styles/utils.module.css';
 // Import page-specific homepage styles.
 import styles from '../styles/Home.module.css';
 
-// Run at build time: fetch the sorted post list from WordPress via GOT.
+// Run at build time: fetch the sorted artwork list from WordPress via GOT.
 export async function getStaticProps() {
   const allData = await getSortedList();
   return {
@@ -31,25 +31,24 @@ export default function Home({ allData }) {
       <section className={`${utilStyles.headingMd} ${styles.intro}`}>
         <p>[Hello, I'm Tad MacPherson, wishing I was in Maui right now!]</p>
         <p>
-          The posts below are delivered as JSON by a custom REST API endpoint
-          in my{' '}
-          <a href="https://dev-full-stack-project-awesome.pantheonsite.io/wp-json/twentytwentyfive-child/v1/latest-posts/">
-            WordPress child theme
-          </a>
-          .
+          The artworks below are an "Artwork" custom post type with custom
+          fields, delivered as JSON by a{' '}
+          <a href="https://dev-full-stack-project-awesome.pantheonsite.io/wp-json/twentytwentyfive-child/v1/artworks">
+            custom REST API endpoint
+          </a>{' '}
+          that runs a custom SQL query in my WordPress child theme.
         </p>
       </section>
       <section className={`${utilStyles.headingMd} ${utilStyles.padding1px}`}>
-        <h2 className={utilStyles.headingLg}>WordPress Posts</h2>
+        <h2 className={utilStyles.headingLg}>Artworks</h2>
         <ul className={utilStyles.list}>
-          {allData.map(({ id, name, date, author, excerpt }) => (
+          {allData.map(({ id, name, artist, year }) => (
             <li className={utilStyles.listItem} key={id}>
               <Link href={`/${id}`}>{name}</Link>
               <br />
               <small className={utilStyles.lightText}>
-                {author} · {date}
+                {artist} · {year}
               </small>
-              <p>{excerpt}</p>
             </li>
           ))}
         </ul>
