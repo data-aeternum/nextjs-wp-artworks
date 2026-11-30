@@ -2,6 +2,8 @@
 import Head from 'next/head';
 // Import the client-side navigation component.
 import Link from 'next/link';
+// Import the image component for the artwork thumbnails.
+import Image from 'next/image';
 // Import the shared site layout and its title.
 import Layout, { siteTitle } from '../components/layout';
 // Import the data function that reads the WordPress custom REST API endpoint.
@@ -29,7 +31,6 @@ export default function Home({ allData }) {
         <title>{siteTitle}</title>
       </Head>
       <section className={`${utilStyles.headingMd} ${styles.intro}`}>
-        <p>Hello, I'm Tad MacPherson, wishing I was in Maui right now!</p>
         <p>
           The artworks below are an "Artwork" custom post type with custom
           fields, delivered as JSON by a{' '}
@@ -42,13 +43,20 @@ export default function Home({ allData }) {
       <section className={`${utilStyles.headingMd} ${utilStyles.padding1px}`}>
         <h2 className={utilStyles.headingLg}>Artworks</h2>
         <ul className={utilStyles.list}>
-          {allData.map(({ id, name, artist, year }) => (
-            <li className={utilStyles.listItem} key={id}>
-              <Link href={`/${id}`}>{name}</Link>
-              <br />
-              <small className={utilStyles.lightText}>
-                {artist} · {year}
-              </small>
+          {allData.map(({ id, name, artist, year, image }) => (
+            <li className={`${utilStyles.listItem} ${styles.artItem}`} key={id}>
+              {image && (
+                <Link href={`/${id}`} className={styles.thumb} tabIndex={-1} aria-hidden="true">
+                  <Image src={image} alt="" fill sizes="72px" />
+                </Link>
+              )}
+              <span>
+                <Link href={`/${id}`}>{name}</Link>
+                <br />
+                <small className={utilStyles.lightText}>
+                  {artist} · {year}
+                </small>
+              </span>
             </li>
           ))}
         </ul>

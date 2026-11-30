@@ -79,64 +79,87 @@ function get_latest_posts_by_category( $request ) {
 }
 
 /* ==========================================================================
- * Assignment 13: custom post type + custom SQL query + custom REST endpoint
+ * Assignments 13 + 14: three custom post types, three custom SQL queries,
+ * three custom REST API endpoints
  * ========================================================================== */
 
 /**
- * Step 4: register the "artwork" custom post type.
- * Its custom fields (artist, year_created, medium, museum, description)
- * are defined in a Secure Custom Fields (SCF) field group in the admin UI,
- * and SCF stores each field value as a row in the wp_postmeta table.
+ * Step 4: register three custom post types: artwork, artist and museum.
+ * Each one has its own Secure Custom Fields (SCF) field group in the admin UI:
+ *   artwork: artist, year_created, medium, museum, description
+ *   artist:  nationality, birth_year, death_year, movement
+ *   museum:  city, country, year_established, collection_focus
+ * SCF stores every field value as a row in the wp_postmeta table.
  */
-add_action( 'init', 'register_artwork_post_type' );
-function register_artwork_post_type() {
-	register_post_type( 'artwork', array(
-		'labels'       => array(
-			'name'          => 'Artworks',
-			'singular_name' => 'Artwork',
-			'add_new_item'  => 'Add New Artwork',
-			'edit_item'     => 'Edit Artwork',
-		),
-		'public'       => true,
-		'has_archive'  => true,
-		'show_in_rest' => true,
-		'menu_icon'    => 'dashicons-art',
-		'supports'     => array( 'title', 'editor', 'thumbnail', 'custom-fields' ),
-		'rewrite'      => array( 'slug' => 'artworks' ),
-	) );
+add_action( 'init', 'register_gallery_post_types' );
+function register_gallery_post_types() {
+	$types = array(
+		'artwork' => array( 'Artworks', 'Artwork', 'dashicons-art' ),
+		'artist'  => array( 'Artists', 'Artist', 'dashicons-admin-users' ),
+		'museum'  => array( 'Museums', 'Museum', 'dashicons-building' ),
+	);
+
+	foreach ( $types as $slug => $t ) {
+		register_post_type( $slug, array(
+			'labels'       => array(
+				'name'          => $t[0],
+				'singular_name' => $t[1],
+				'add_new_item'  => 'Add New ' . $t[1],
+				'edit_item'     => 'Edit ' . $t[1],
+			),
+			'public'       => true,
+			'has_archive'  => true,
+			'show_in_rest' => true,
+			'menu_icon'    => $t[2],
+			'supports'     => array( 'title', 'editor', 'thumbnail', 'custom-fields' ),
+			'rewrite'      => array( 'slug' => $slug . 's' ),
+		) );
+	}
 }
 
 /**
- * Step 5: register the custom REST API routes for artworks.
+ * Step 5: register the custom REST API routes, one pair per post type.
  *
- *   /wp-json/twentytwentyfive-child/v1/artworks        -> all published artworks
- *   /wp-json/twentytwentyfive-child/v1/artworks/<id>   -> one artwork
+ *   /wp-json/twentytwentyfive-child/v1/artworks   (and /artworks/<id>)
+ *   /wp-json/twentytwentyfive-child/v1/artists    (and /artists/<id>)
+ *   /wp-json/twentytwentyfive-child/v1/museums    (and /museums/<id>)
  */
 add_action( 'rest_api_init', function () {
-	register_rest_route( 'twentytwentyfive-child/v1', 'artworks', array(
-		'methods'             => 'GET',
-		'callback'            => 'get_artworks_via_sql',
-		'permission_callback' => '__return_true',
-	) );
+	$routes = array(
+		'artworks' => 'get_artworks_via_sql',
+		'artists'  => 'get_artists_via_sql',
+		'museums'  => 'get_museums_via_sql',
+	);
 
-	register_rest_route( 'twentytwentyfive-child/v1', 'artworks/(?P<id>\d+)', array(
-		'methods'             => 'GET',
-		'callback'            => 'get_artworks_via_sql',
-		'permission_callback' => '__return_true',
-		'args'                => array(
-			'id' => array( 'sanitize_callback' => 'absint' ),
-		),
-	) );
+	foreach ( $routes as $route => $callback ) {
+		register_rest_route( 'twentytwentyfive-child/v1', $route, array(
+			'methods'             => 'GET',
+			'callback'            => $callback,
+			'permission_callback' => '__return_true',
+		) );
+
+		register_rest_route( 'twentytwentyfive-child/v1', $route . '/(?P<id>\d+)', array(
+			'methods'             => 'GET',
+			'callback'            => $callback,
+			'permission_callback' => '__return_true',
+			'args'                => array(
+				'id' => array( 'sanitize_callback' => 'absint' ),
+			),
+		) );
+	}
 } );
 
 /**
- * Step 6: the callback, with a custom SQL query through the global $wpdb object.
+ * Step 6: three callbacks, each with its own custom SQL query through the
+ * global $wpdb object.
  *
  * SCF keeps each custom field as its own row in wp_postmeta (post_id, meta_key,
- * meta_value), so the query JOINs wp_posts to wp_postmeta on post ID, then uses
- * GROUP BY + MAX(CASE ...) to turn those rows into one column per field, giving
- * one row per artwork.
+ * meta_value), so every query JOINs wp_posts to wp_postmeta on post ID, uses a
+ * WHERE clause to keep only one custom post type (never "post" or "page"), and
+ * uses GROUP BY + MAX(CASE ...) to turn the meta rows into one column per field.
  */
+
+// Query 1 of 3: artworks.
 function get_artworks_via_sql( $request ) {
 	global $wpdb;
 
@@ -146,32 +169,109 @@ function get_artworks_via_sql( $request ) {
 			p.post_title,
 			p.post_name,
 			p.post_date,
+			p.post_content,
 			MAX( CASE WHEN pm.meta_key = 'artist'       THEN pm.meta_value END ) AS artist,
 			MAX( CASE WHEN pm.meta_key = 'year_created' THEN pm.meta_value END ) AS year_created,
 			MAX( CASE WHEN pm.meta_key = 'medium'       THEN pm.meta_value END ) AS medium,
 			MAX( CASE WHEN pm.meta_key = 'museum'       THEN pm.meta_value END ) AS museum,
-			MAX( CASE WHEN pm.meta_key = 'description'  THEN pm.meta_value END ) AS description
+			MAX( CASE WHEN pm.meta_key = 'description'  THEN pm.meta_value END ) AS description,
+			MAX( img.meta_value ) AS image_file
 		FROM {$wpdb->posts} AS p
 		INNER JOIN {$wpdb->postmeta} AS pm
 			ON p.ID = pm.post_id
-		WHERE p.post_type = %s
+		-- The featured image: the post's _thumbnail_id meta row holds the ID of an
+		-- attachment post, whose _wp_attached_file meta row holds the file path.
+		LEFT JOIN {$wpdb->postmeta} AS thumb
+			ON thumb.post_id = p.ID AND thumb.meta_key = '_thumbnail_id'
+		LEFT JOIN {$wpdb->postmeta} AS img
+			ON img.post_id = thumb.meta_value AND img.meta_key = '_wp_attached_file'
+		WHERE p.post_type = 'artwork'
 			AND p.post_status = 'publish'
 	";
-	$params = array( 'artwork' );
 
-	// Optional: narrow to a single artwork when an ID is in the URL.
+	return run_gallery_query( $sql, $request, 'artworks' );
+}
+
+// Query 2 of 3: artists.
+function get_artists_via_sql( $request ) {
+	global $wpdb;
+
+	$sql = "
+		SELECT
+			p.ID,
+			p.post_title,
+			p.post_name,
+			p.post_date,
+			p.post_content,
+			MAX( CASE WHEN pm.meta_key = 'nationality' THEN pm.meta_value END ) AS nationality,
+			MAX( CASE WHEN pm.meta_key = 'birth_year'  THEN pm.meta_value END ) AS birth_year,
+			MAX( CASE WHEN pm.meta_key = 'death_year'  THEN pm.meta_value END ) AS death_year,
+			MAX( CASE WHEN pm.meta_key = 'movement'    THEN pm.meta_value END ) AS movement
+		FROM {$wpdb->posts} AS p
+		INNER JOIN {$wpdb->postmeta} AS pm
+			ON p.ID = pm.post_id
+		WHERE p.post_type = 'artist'
+			AND p.post_status = 'publish'
+	";
+
+	return run_gallery_query( $sql, $request, 'artists' );
+}
+
+// Query 3 of 3: museums.
+function get_museums_via_sql( $request ) {
+	global $wpdb;
+
+	$sql = "
+		SELECT
+			p.ID,
+			p.post_title,
+			p.post_name,
+			p.post_date,
+			p.post_content,
+			MAX( CASE WHEN pm.meta_key = 'city'             THEN pm.meta_value END ) AS city,
+			MAX( CASE WHEN pm.meta_key = 'country'          THEN pm.meta_value END ) AS country,
+			MAX( CASE WHEN pm.meta_key = 'year_established' THEN pm.meta_value END ) AS year_established,
+			MAX( CASE WHEN pm.meta_key = 'collection_focus' THEN pm.meta_value END ) AS collection_focus
+		FROM {$wpdb->posts} AS p
+		INNER JOIN {$wpdb->postmeta} AS pm
+			ON p.ID = pm.post_id
+		WHERE p.post_type = 'museum'
+			AND p.post_status = 'publish'
+	";
+
+	return run_gallery_query( $sql, $request, 'museums' );
+}
+
+/**
+ * Shared finish for the three queries: optionally narrow to one ID (passed
+ * through $wpdb->prepare() to protect against SQL injection), group the meta
+ * rows into one row per post, sort by title, build image URLs, and return JSON.
+ */
+function run_gallery_query( $sql, $request, $label ) {
+	global $wpdb;
+
 	if ( ! empty( $request['id'] ) ) {
-		$sql     .= ' AND p.ID = %d';
-		$params[] = $request['id'];
+		$sql .= $wpdb->prepare( ' AND p.ID = %d', $request['id'] );
 	}
 
-	$sql .= ' GROUP BY p.ID, p.post_title, p.post_name, p.post_date ORDER BY p.post_title ASC';
+	$sql .= ' GROUP BY p.ID, p.post_title, p.post_name, p.post_date, p.post_content ORDER BY p.post_title ASC';
 
-	// $wpdb->prepare() escapes the values to protect against SQL injection.
-	$results = $wpdb->get_results( $wpdb->prepare( $sql, $params ), ARRAY_A );
+	$results = $wpdb->get_results( $sql, ARRAY_A );
+
+	// Turn a stored image file path into a full https:// URL in the uploads folder.
+	$uploads = wp_get_upload_dir();
+	foreach ( $results as &$row ) {
+		if ( array_key_exists( 'image_file', $row ) ) {
+			$row['image_url'] = $row['image_file']
+				? set_url_scheme( $uploads['baseurl'], 'https' ) . '/' . $row['image_file']
+				: null;
+			unset( $row['image_file'] );
+		}
+	}
+	unset( $row );
 
 	if ( empty( $results ) ) {
-		return new WP_Error( 'no_artworks', 'There are no artworks to display', array( 'status' => 404 ) );
+		return new WP_Error( 'no_' . $label, 'There are no ' . $label . ' to display', array( 'status' => 404 ) );
 	}
 
 	return new WP_REST_Response( $results, 200 );

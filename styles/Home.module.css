@@ -106,3 +106,21 @@
     flex-direction: column;
   }
 }
+/* Artwork list with thumbnails */
+.artItem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.thumb {
+  position: relative;
+  flex: 0 0 72px;
+  height: 72px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.thumb img {
+  object-fit: cover;
+}

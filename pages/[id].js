@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import Image from 'next/image';
 import Layout from '../components/layout';
 import { getAllIds, getData } from '../lib/data';
 import utilStyles from '../styles/utils.module.css';
@@ -33,6 +34,17 @@ export default function Entry({ itemData }) {
         <p className={utilStyles.lightText}>
           {itemData.artist}, {itemData.year_created}
         </p>
+        {itemData.image_url && (
+          <Image
+            src={itemData.image_url}
+            alt={itemData.post_title}
+            width={1280}
+            height={960}
+            sizes="(max-width: 700px) 100vw, 640px"
+            style={{ width: '100%', height: 'auto', borderRadius: '8px' }}
+            priority
+          />
+        )}
         <ul>
           <li><strong>Artist:</strong> {itemData.artist}</li>
           <li><strong>Year created:</strong> {itemData.year_created}</li>
