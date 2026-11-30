@@ -47,7 +47,7 @@ export default function Home({ allData }) {
             <li className={`${utilStyles.listItem} ${styles.artItem}`} key={id}>
               {image && (
                 <Link href={`/${id}`} className={styles.thumb} tabIndex={-1} aria-hidden="true">
-                  <Image src={image} alt="" fill sizes="72px" />
+                  <Image src={image} alt="" fill sizes="72px" unoptimized />
                 </Link>
               )}
               <span>

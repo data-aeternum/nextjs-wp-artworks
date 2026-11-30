@@ -37,6 +37,7 @@ export default function Entry({ itemData }) {
         {itemData.image_url && (
           <Image
             src={itemData.image_url}
+            unoptimized
             alt={itemData.post_title}
             width={1280}
             height={960}
